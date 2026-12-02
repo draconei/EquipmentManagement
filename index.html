@@ -623,11 +623,11 @@
                                     <th class="px-4 py-3 select-none" data-team-sort="name" aria-sort="none"><button type="button" onclick="window.sortTeam('name')" title="Sort by Technician / Staff Name" class="inline-flex items-center gap-1 uppercase font-semibold hover:text-blue-600 transition"><span>Technician / Staff Name</span><i class="team-sort-icon fa-solid fa-sort text-slate-300"></i></button></th>
                                     <th class="px-4 py-3 select-none" data-team-sort="role" aria-sort="none"><button type="button" onclick="window.sortTeam('role')" title="Sort by Role / Title" class="inline-flex items-center gap-1 uppercase font-semibold hover:text-blue-600 transition"><span>Role / Title</span><i class="team-sort-icon fa-solid fa-sort text-slate-300"></i></button></th>
                                     <th class="px-4 py-3 select-none" data-team-sort="dept" aria-sort="none"><button type="button" onclick="window.sortTeam('dept')" title="Sort by Department" class="inline-flex items-center gap-1 uppercase font-semibold hover:text-blue-600 transition"><span>Department</span><i class="team-sort-icon fa-solid fa-sort text-slate-300"></i></button></th>
-                                    <th class="px-4 py-3">Active Checkouts</th>
+                                    <th class="px-4 py-3 select-none" data-team-sort="checkouts" aria-sort="none"><button type="button" onclick="window.sortTeam('checkouts')" title="Sort by Active Checkouts" class="inline-flex items-center gap-1 uppercase font-semibold hover:text-blue-600 transition"><span>Active Checkouts</span><i class="team-sort-icon fa-solid fa-sort text-slate-300"></i></button></th>
                                     <th class="px-4 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody id="team-tbody" class="divide-y divide-slate-100"></tbody>
+                            <tbody id="team-tbody" data-nosort-table="1" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
                 </div>
@@ -2189,7 +2189,7 @@
                         <td class="py-2.5 px-2 font-semibold text-slate-800">${escapeHtml(g.category || 'General Equipment')}</td>
                         <td class="py-2.5 px-2 font-mono text-xs">${g.serials ? g.serials.length : 0}</td>
                         <td class="py-2.5 px-2"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${g.status === 'Checked Out' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(g.status)}</span></td>
-                        <td class="py-2.5 px-2"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${calibState.class}">${calibState.text}</span></td>
+                        <td data-sort="${(!isCalExempt(g) && g.calibrationDueDate) ? Math.ceil((new Date(g.calibrationDueDate + 'T00:00:00') - today) / 86400000) : ''}" class="py-2.5 px-2"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${calibState.class}">${calibState.text}</span></td>
                     `;
                     tbody.appendChild(tr);
                 });
@@ -2941,7 +2941,9 @@
             }
 
             const dirMult = teamSort.dir === 'asc' ? 1 : -1;
+            const outCount = t => equipmentData.filter(g => g.assignedUser === t.name).length;
             teamRosterData.slice().sort((a, b) => {
+                if (teamSort.key === 'checkouts') return (outCount(a) - outCount(b)) * dirMult || alphaCompare(a.name, b.name);
                 const va = (a[teamSort.key] || '').trim(), vb = (b[teamSort.key] || '').trim();
                 if (!va && vb) return 1;            // blanks always last
                 if (va && !vb) return -1;
@@ -3054,10 +3056,10 @@
                     <td class="px-4 py-3 font-mono font-bold text-blue-600">${escapeHtml(g.id)}</td>
                     <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(g.category || 'General Equipment')}</td>
                     <td class="px-4 py-3 font-mono text-slate-600">${lostG ? 'N/A' : escapeHtml(g.calibrationDueDate || 'N/A')}</td>
-                    <td class="px-4 py-3 font-medium ${diffDays < 0 ? 'text-rose-600 font-bold' : diffDays <= 30 ? 'text-amber-600 font-bold' : 'text-slate-600'}">
+                    <td data-sort="${(calibDate && !lostG) ? diffDays : ''}" class="px-4 py-3 font-medium ${diffDays < 0 ? 'text-rose-600 font-bold' : diffDays <= 30 ? 'text-amber-600 font-bold' : 'text-slate-600'}">
                         ${(calibDate && !lostG) ? (diffDays < 0 ? `${Math.abs(diffDays)} days overdue` : `${diffDays} days left`) : 'N/A'}
                     </td>
-                    <td class="px-4 py-3"><span class="px-2.5 py-1 text-xs font-semibold rounded-full border ${calibState.class}">${calibState.text}</span></td>
+                    <td data-sort="${(calibDate && !lostG) ? diffDays : ''}" class="px-4 py-3"><span class="px-2.5 py-1 text-xs font-semibold rounded-full border ${calibState.class}">${calibState.text}</span></td>
                     <td class="px-4 py-3 text-right">
                         ${g.calibrationNA === true ? '<span class="text-xs text-slate-400">Not required</span>' : `<button data-id="${escapeHtml(g.id)}" onclick="window.quickRecalibrate(this.dataset.id)" data-priv="manageGroups" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">+1 Year Renew</button>`}
                     </td>
@@ -3638,8 +3640,8 @@
                     <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(g.category || 'General')}</td>
                     <td class="px-4 py-3 font-mono text-center">${g.serials ? g.serials.length : 0}</td>
                     <td class="px-4 py-3 font-mono">${escapeHtml(g.calibrationDueDate)}</td>
-                    <td class="px-4 py-3 font-bold ${diffDays < 0 ? 'text-rose-600' : 'text-amber-600'}">${diffDays < 0 ? `${Math.abs(diffDays)}d Overdue` : `${diffDays}d Left`}</td>
-                    <td class="px-4 py-3"><span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border ${calibState.class}">${calibState.text}</span></td>
+                    <td data-sort="${diffDays}" class="px-4 py-3 font-bold ${diffDays < 0 ? 'text-rose-600' : 'text-amber-600'}">${diffDays < 0 ? `${Math.abs(diffDays)}d Overdue` : `${diffDays}d Left`}</td>
+                    <td data-sort="${diffDays}" class="px-4 py-3"><span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border ${calibState.class}">${calibState.text}</span></td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -3710,7 +3712,7 @@
                     <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(g.assignedUser || 'Unassigned')}</td>
                     <td class="px-4 py-3 font-mono text-slate-600">${escapeHtml(g.projectNumber || 'N/A')}</td>
                     <td class="px-4 py-3 font-mono text-rose-600">${escapeHtml(g.returnDueDate)}</td>
-                    <td class="px-4 py-3 font-bold text-rose-600">${daysOverdue} Days Overdue</td>
+                    <td data-sort="${daysOverdue}" class="px-4 py-3 font-bold text-rose-600">${daysOverdue} Days Overdue</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -3767,7 +3769,29 @@
         window.printCurrentReport = function() { window.print(); };
 
         // ---------- DASHBOARD STAT REPORTS ----------
+        let statSort = { col: null, dir: 'asc' };
+        function sortedStatRows(r) {
+            if (statSort.col === null || statSort.col >= r.columns.length) return r.rows;
+            const c = statSort.col, dir = statSort.dir === 'asc' ? 1 : -1;
+            const val = row => (row.sort ? row.sort[c] : row.csv[c]);
+            const blank = v => v === '' || v === null || v === undefined;
+            const num = v => (typeof v === 'number') ? v : (/^-?\d+(\.\d+)?$/.test(String(v).trim()) ? Number(v) : NaN);
+            return r.rows.map((row, i) => ({ row, i, v: val(row) })).sort((a, b) => {
+                if (blank(a.v) !== blank(b.v)) return blank(a.v) ? 1 : -1;   // blanks always last
+                if (blank(a.v)) return a.i - b.i;
+                const na = num(a.v), nb = num(b.v);
+                const cmp = (!isNaN(na) && !isNaN(nb)) ? na - nb : String(a.v).localeCompare(String(b.v), undefined, { numeric: true, sensitivity: 'base' });
+                return cmp ? cmp * dir : a.i - b.i;
+            }).map(x => x.row);
+        }
+        window.sortStatReport = function(col) {
+            if (statSort.col === col) statSort.dir = statSort.dir === 'asc' ? 'desc' : 'asc';
+            else statSort = { col, dir: 'asc' };
+            window.renderStatReport();
+        };
+
         window.openStatReport = function(type) {
+            if (currentStatReport !== type) statSort = { col: null, dir: 'asc' };
             currentStatReport = type;
             window.switchTab('stat');
             window.renderStatReport();
@@ -3840,7 +3864,8 @@
                                     `<span class="font-mono text-xs">${escapeHtml(since(b)) || dash}</span>`,
                                     `<span class="font-mono text-xs">${b.kind === 'permanent' ? 'Permanent' : (escapeHtml(dueBack(b)) || dash)}</span>`,
                                     pill(st, cls)],
-                            csv: [b.name, ids.join('; '), names(b).join('; '), since(b), b.kind === 'permanent' ? 'Permanent' : dueBack(b), st]
+                            csv: [b.name, ids.join('; '), names(b).join('; '), since(b), b.kind === 'permanent' ? 'Permanent' : dueBack(b), st],
+                            sort: [b.name, ids.length, names(b).join('; '), since(b), b.kind === 'permanent' ? '' : dueBack(b), st]
                         };
                     })
                 };
@@ -3882,7 +3907,8 @@
                                     `<span class="font-mono text-xs">${escapeHtml(g.calibrationDueDate)}</span>`,
                                     `<span class="font-mono font-bold ${d < 0 ? 'text-rose-600' : 'text-amber-600'}">${d < 0 ? `${Math.abs(d)} overdue` : d}</span>`,
                                     `<span class="px-2.5 py-1 text-xs font-semibold rounded-full border ${st.class}">${escapeHtml(st.text)}</span>`],
-                            csv: [g.id, g.category || '', loc(g), tech(g), g.calibrationDueDate || '', d < 0 ? `${Math.abs(d)} overdue` : d, st.text]
+                            csv: [g.id, g.category || '', loc(g), tech(g), g.calibrationDueDate || '', d < 0 ? `${Math.abs(d)} overdue` : d, st.text],
+                            sort: [g.id, g.category || '', loc(g), tech(g), g.calibrationDueDate || '', d, st.text]
                         };
                     })
                 };
@@ -3905,7 +3931,8 @@
                                 g.status === 'Checked Out' ? pill('Checked Out', 'bg-amber-100 text-amber-800') : pill('Available', 'bg-emerald-100 text-emerald-800'),
                                 locHtml(g), techHtml(g),
                                 `<span class="px-2.5 py-1 text-xs font-semibold rounded-full border ${st.class}">${escapeHtml(st.text)}</span>`],
-                        csv: [g.id, g.category || '', serials.join('; '), g.status, loc(g), tech(g), g.calibrationNA === true ? 'N/A' : (g.calibrationDueDate || '')]
+                        csv: [g.id, g.category || '', serials.join('; '), g.status, loc(g), tech(g), g.calibrationNA === true ? 'N/A' : (g.calibrationDueDate || '')],
+                        sort: [g.id, g.category || '', serials.length, g.status, loc(g), tech(g), g.calibrationNA === true ? '' : (g.calibrationDueDate || '')]
                     };
                 })
             };
@@ -3922,7 +3949,13 @@
                     <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">${escapeHtml(label)}</span>
                     <div class="text-xl font-extrabold text-slate-900">${escapeHtml(val)}</div>
                 </div>`).join('');
-            document.getElementById('stat-report-thead').innerHTML = `<tr>${r.columns.map(c => `<th class="px-4 py-3 ${c.cls}">${escapeHtml(c.label)}</th>`).join('')}</tr>`;
+            document.getElementById('stat-report-thead').innerHTML = `<tr>${r.columns.map((c, i) => {
+                const active = statSort.col === i;
+                const icon = active ? (statSort.dir === 'asc' ? 'fa-sort-up text-blue-600' : 'fa-sort-down text-blue-600') : 'fa-sort text-slate-300';
+                const just = /text-center/.test(c.cls) ? 'justify-center' : '';
+                return `<th class="px-4 py-3 ${c.cls}" aria-sort="${active ? (statSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" onclick="window.sortStatReport(${i})" title="Sort by ${escapeHtml(c.label)}" class="inline-flex items-center gap-1 ${just} uppercase font-semibold hover:text-blue-600 transition">${escapeHtml(c.label)} <i class="fa-solid ${icon}"></i></button></th>`;
+            }).join('')}</tr>`;
+            r.rows = sortedStatRows(r);
             tbody.innerHTML = r.rows.length === 0
                 ? `<tr><td colspan="${r.columns.length}" class="px-4 py-10 text-center text-slate-400">${escapeHtml(r.empty)}</td></tr>`
                 : r.rows.map(row => `<tr class="hover:bg-slate-50 transition">${row.cells.map((c, i) => `<td class="px-4 py-3 ${r.columns[i].cls}">${c}</td>`).join('')}</tr>`).join('');
@@ -3932,7 +3965,7 @@
             if (!currentStatReport) return;
             const r = buildStatReport(currentStatReport);
             const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-            const csv = [r.columns.map(c => q(c.label)).join(',')].concat(r.rows.map(row => row.csv.map(q).join(','))).join('\n') + '\n';
+            const csv = [r.columns.map(c => q(c.label)).join(',')].concat(sortedStatRows(r).map(row => row.csv.map(q).join(','))).join('\n') + '\n';
             const link = document.createElement('a');
             link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
             link.download = `EquipTrack_${currentStatReport}_${localDateStr()}.csv`;
@@ -4294,6 +4327,131 @@
             link.remove();
             setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         };
+    </script>
+
+    <script>
+    /* Click-to-sort for every table that does not already have its own sorting.
+       Works on the rendered rows, so it covers tables the app rebuilds at any time. */
+    (function () {
+        var NOSORT = /^(actions?|recalibrate|)$/i;
+        var state = {};            // table signature -> { col, dir }
+        var applying = false;
+        var obs;
+
+        function sig(table) {
+            var anc = table.tBodies[0] && table.tBodies[0].id ? table.tBodies[0].id : (table.closest('[id]') ? table.closest('[id]').id : '');
+            return anc + '::' + Array.prototype.map.call(table.querySelectorAll('thead th'), function (t) { return t.textContent.trim(); }).join('|');
+        }
+        function cellVal(td) {
+            if (!td) return '';
+            var v = td.getAttribute('data-sort');
+            return (v !== null ? v : td.innerText).replace(/\s+/g, ' ').trim();
+        }
+        function isBlank(v) { return v === '' || /^(—|-|–|n\/a|none|not set)$/i.test(v); }
+        function toDate(v) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+            if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+            m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);
+            if (m) return Date.UTC(+m[3], +m[1] - 1, +m[2]);
+            return NaN;
+        }
+        function cmp(a, b) {
+            var da = toDate(a), db = toDate(b);
+            if (!isNaN(da) && !isNaN(db) && da !== db) return da - db;
+            if (!isNaN(da) && !isNaN(db)) return 0;
+            var num = /^-?\d+(\.\d+)?$/;
+            var na = a.replace(/,/g, ''), nb = b.replace(/,/g, '');
+            if (num.test(na) && num.test(nb)) return Number(na) - Number(nb);
+            // a leading number ("12 Groups", "5d")
+            var la = /^(-?\d+(\.\d+)?)\s*[a-z]*\b/i.exec(a), lb = /^(-?\d+(\.\d+)?)\s*[a-z]*\b/i.exec(b);
+            if (la && lb && Number(la[1]) !== Number(lb[1])) return Number(la[1]) - Number(lb[1]);
+            return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        }
+        function sortable(table) {
+            return table.tBodies.length && table.tHead && !table.hasAttribute('data-nosort-table') &&
+                !table.querySelector('tbody[data-nosort-table]') && !table.tHead.querySelector('button');
+        }
+
+        function decorate(table) {
+            var ths = table.tHead.querySelectorAll('th');
+            var st = state[sig(table)];
+            Array.prototype.forEach.call(ths, function (th, i) {
+                var label = th.textContent.trim();
+                if (th.querySelector('input') || NOSORT.test(label) || th.hasAttribute('data-nosort')) return;
+                if (th.getAttribute('data-gs') === '1') { paint(th, st && st.col === i ? st.dir : null); return; }
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'inline-flex items-center gap-1 uppercase font-semibold hover:text-blue-600 transition';
+                b.title = 'Sort by ' + label;
+                b.innerHTML = '<span></span> <i class="gs-icon fa-solid fa-sort text-slate-300"></i>';
+                b.firstChild.textContent = label;
+                if (/text-center/.test(th.className)) b.className += ' justify-center';
+                if (/text-right/.test(th.className)) b.className += ' justify-end';
+                b.addEventListener('click', function () { clickSort(table, i); });
+                th.textContent = '';
+                th.appendChild(b);
+                th.setAttribute('data-gs', '1');
+                th.setAttribute('aria-sort', 'none');
+                paint(th, st && st.col === i ? st.dir : null);
+            });
+        }
+        function paint(th, dir) {
+            th.setAttribute('aria-sort', dir ? (dir === 'asc' ? 'ascending' : 'descending') : 'none');
+            var ic = th.querySelector('.gs-icon');
+            if (ic) ic.className = 'gs-icon fa-solid ' + (dir ? (dir === 'asc' ? 'fa-sort-up text-blue-600' : 'fa-sort-down text-blue-600') : 'fa-sort text-slate-300');
+        }
+        function clickSort(table, col) {
+            var k = sig(table), cur = state[k];
+            state[k] = (cur && cur.col === col) ? { col: col, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { col: col, dir: 'asc' };
+            run();
+        }
+        function applyRows(table) {
+            var st = state[sig(table)];
+            if (!st) return;
+            Array.prototype.forEach.call(table.tBodies, function (tb) {
+                var rows = Array.prototype.slice.call(tb.rows);
+                if (rows.length < 2) return;
+                if (rows.some(function (r) { return Array.prototype.some.call(r.cells, function (c) { return c.colSpan > 1; }); })) return; // placeholder / grouped rows
+                var dir = st.dir === 'asc' ? 1 : -1;
+                var items = rows.map(function (r, i) { return { r: r, i: i, v: cellVal(r.cells[st.col]) }; });
+                items.sort(function (a, b) {
+                    var ba = isBlank(a.v), bb = isBlank(b.v);
+                    if (ba !== bb) return ba ? 1 : -1;
+                    if (ba) return a.i - b.i;
+                    return cmp(a.v, b.v) * dir || a.i - b.i;
+                });
+                var changed = items.some(function (x, i) { return x.r !== rows[i]; });
+                if (changed) items.forEach(function (x) { tb.appendChild(x.r); });
+            });
+        }
+        function run() {
+            applying = true;
+            try {
+                Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) {
+                    if (!sortable(t) && !t.querySelector('th[data-gs="1"]')) return;
+                    if (t.hasAttribute('data-nosort-table') || t.querySelector('tbody[data-nosort-table]')) return;
+                    decorate(t);
+                    applyRows(t);
+                });
+            } finally {
+                if (obs) obs.takeRecords();
+                applying = false;
+            }
+        }
+        var queued = false;
+        function schedule() {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(function () { queued = false; run(); });
+        }
+        function start() {
+            run();
+            obs = new MutationObserver(function () { if (!applying) schedule(); });
+            obs.observe(document.body, { childList: true, subtree: true });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+        window.__runTableSort = run;
+    })();
     </script>
 </body>
 </html>
